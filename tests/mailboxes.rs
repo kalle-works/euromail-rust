@@ -1,4 +1,7 @@
-use euromail::{CreateMailboxParams, EuroMail, ReplyToMessageParams, UpdateAutoResponderParams};
+use euromail::{
+    CreateMailboxParams, EuroMail, EuroMailError, ReplyToMessageParams, SendMailboxMessageParams,
+    UpdateAutoResponderParams,
+};
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -219,6 +222,220 @@ async fn test_reply_to_message() {
     assert_eq!(result.status, "queued");
     assert_eq!(result.to, "user@example.com");
     assert_eq!(result.subject, "Re: Hello");
+}
+
+/// The `data` member of a 201 from any of the three mailbox send routes.
+fn outbound_message_json() -> serde_json::Value {
+    serde_json::json!({
+        "id": "eml_1",
+        "status": "queued",
+        "message_id": "<out@example.com>",
+        "to": "customer@example.com",
+        "cc": ["other@example.com"],
+        "subject": "Re: Your question",
+        "thread_id": "thr_1",
+        "mailbox_message_id": "msg_out_1",
+        "recorded": true
+    })
+}
+
+#[tokio::test]
+async fn test_reply_to_message_sends_idempotency_key_in_body() {
+    let mock_server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", mock_server.uri());
+
+    Mock::given(method("POST"))
+        .and(path("/v1/agent-mailboxes/mbx_1/messages/msg_1/reply"))
+        .and(body_json(serde_json::json!({
+            "text_body": "Thanks!",
+            "idempotency_key": "reply-msg_1-1"
+        })))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(serde_json::json!({ "data": outbound_message_json() })),
+        )
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    client
+        .reply_to_message(
+            "mbx_1",
+            "msg_1",
+            ReplyToMessageParams {
+                text_body: Some("Thanks!".to_string()),
+                idempotency_key: Some("reply-msg_1-1".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn test_reply_to_thread_sends_idempotency_key_in_body() {
+    let mock_server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", mock_server.uri());
+
+    Mock::given(method("POST"))
+        .and(path("/v1/agent-mailboxes/mbx_1/threads/thr_1/reply"))
+        .and(body_json(serde_json::json!({
+            "html_body": "<p>Thanks!</p>",
+            "idempotency_key": "reply-thr_1-1"
+        })))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(serde_json::json!({ "data": outbound_message_json() })),
+        )
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    client
+        .reply_to_thread(
+            "mbx_1",
+            "thr_1",
+            ReplyToMessageParams {
+                html_body: Some("<p>Thanks!</p>".to_string()),
+                idempotency_key: Some("reply-thr_1-1".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn test_send_mailbox_message_sends_every_field_and_returns_outbound_message() {
+    let mock_server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", mock_server.uri());
+
+    Mock::given(method("POST"))
+        .and(path("/v1/agent-mailboxes/mbx_1/messages"))
+        .and(body_json(serde_json::json!({
+            "to": "Customer <customer@example.com>",
+            "cc": ["other@example.com"],
+            "subject": "Re: Your question",
+            "text_body": "Here is the answer.",
+            "html_body": "<p>Here is the answer.</p>",
+            "thread_id": "thr_1",
+            "idempotency_key": "answer-42"
+        })))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(serde_json::json!({ "data": outbound_message_json() })),
+        )
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    let sent = client
+        .send_mailbox_message(
+            "mbx_1",
+            &SendMailboxMessageParams {
+                to: "Customer <customer@example.com>".to_string(),
+                cc: Some(vec!["other@example.com".to_string()]),
+                subject: "Re: Your question".to_string(),
+                text_body: Some("Here is the answer.".to_string()),
+                html_body: Some("<p>Here is the answer.</p>".to_string()),
+                thread_id: Some("thr_1".to_string()),
+                idempotency_key: Some("answer-42".to_string()),
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(sent.id, "eml_1");
+    assert_eq!(sent.message_id, "<out@example.com>");
+    assert_eq!(sent.cc, vec!["other@example.com".to_string()]);
+    assert_eq!(sent.thread_id.as_deref(), Some("thr_1"));
+    assert_eq!(sent.mailbox_message_id.as_deref(), Some("msg_out_1"));
+    assert_eq!(sent.recorded, Some(true));
+}
+
+#[tokio::test]
+async fn test_send_mailbox_message_without_key_omits_it_from_body() {
+    let mock_server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", mock_server.uri());
+
+    // body_json matches the whole body, so any extra member (a null or empty
+    // idempotency_key included) makes the request miss this mock.
+    Mock::given(method("POST"))
+        .and(path("/v1/agent-mailboxes/mbx_1/messages"))
+        .and(body_json(serde_json::json!({
+            "to": "customer@example.com",
+            "subject": "Hello",
+            "text_body": "Hi there."
+        })))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(serde_json::json!({ "data": outbound_message_json() })),
+        )
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    client
+        .send_mailbox_message(
+            "mbx_1",
+            &SendMailboxMessageParams {
+                to: "customer@example.com".to_string(),
+                subject: "Hello".to_string(),
+                text_body: Some("Hi there.".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn test_reused_idempotency_key_surfaces_409_once() {
+    let mock_server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", mock_server.uri());
+
+    // The server's envelope for ApiError::Conflict.
+    Mock::given(method("POST"))
+        .and(path("/v1/agent-mailboxes/mbx_1/threads/thr_1/reply"))
+        .respond_with(ResponseTemplate::new(409).set_body_json(serde_json::json!({
+            "error": {
+                "type": "conflict",
+                "code": "CONFLICT",
+                "message": "idempotency_key was already used for a different message from this mailbox; use a new key for each message"
+            }
+        })))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    let err = client
+        .reply_to_thread(
+            "mbx_1",
+            "thr_1",
+            ReplyToMessageParams {
+                text_body: Some("A different answer".to_string()),
+                idempotency_key: Some("reply-thr_1-1".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_err();
+
+    match err {
+        EuroMailError::Api {
+            status,
+            code,
+            message,
+        } => {
+            assert_eq!(status, 409);
+            assert_eq!(code, "CONFLICT");
+            assert_eq!(
+                message,
+                "idempotency_key was already used for a different message from this mailbox; use a new key for each message"
+            );
+        }
+        other => panic!("expected Api error with status 409, got: {other:?}"),
+    }
 }
 
 #[tokio::test]
