@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Breaking: `ReplyToMessageParams` and `SendMailboxMessageParams` are now `#[non_exhaustive]`, so struct literals of these two types no longer compile outside this crate, with or without `..Default::default()`. Use the constructor and setters instead, as with `SendEmailParams`: `ReplyToMessageParams::new().text_body("...").idempotency_key("...")`. `ReplyToMessageParams` has the setters `text_body`, `html_body` and `idempotency_key`.
 
+### Security
+
+- The minimum `serde_json` is now 1.0.157, which fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+- The lockfile moves `url` to 2.5.9 (RUSTSEC-2026-0592) and replaces the yanked `pin-project-lite` 0.2.17 with 0.2.19. `url` comes in through `reqwest`, so this crate cannot raise its minimum; run `cargo update -p url` in your own project if your lockfile still has 2.5.8.
+
 ## [0.8.0] - 2026-10-28
 
 ### Added
