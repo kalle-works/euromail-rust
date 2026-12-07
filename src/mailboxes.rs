@@ -99,7 +99,7 @@ pub struct LeasedMessage {
 /// [`EuroMail::reply_to_thread`] or [`EuroMail::send_mailbox_message`]
 /// (the API's `OutboundMessage`).
 ///
-/// The fields added after 0.8.0 default when the server omits them, so the
+/// The fields added in 0.9.0 default when the server omits them, so the
 /// type still deserializes responses from older API versions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MailboxReplyResult {

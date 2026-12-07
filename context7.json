@@ -12,14 +12,15 @@
     "target"
   ],
   "rules": [
-    "Add to Cargo.toml: euromail = \"0.2\"",
+    "Add to Cargo.toml: euromail = \"0.9\"",
     "Initialize: let client = EuroMail::new(std::env::var(\"EUROMAIL_API_KEY\").unwrap())",
-    "send_email() is async and takes &SendEmailParams — use ..Default::default() for optional fields",
+    "send_email() is async and takes &SendEmailParams; build it with SendEmailParams::new(from, to) and chainable setters (.subject(), .html_body(), ...), struct literals do not compile",
     "Returns SendEmailResponse with .id and .status where status is 'queued'",
     "Use template_alias field (String) not template_id when sending with a template",
     "dns_records is HashMap<String, DnsRecord> keyed by purpose (dkim, return_path)",
     "verify_domain() returns DomainVerificationResult with .checks HashMap",
     "The from field must use the apex domain, not the sending subdomain (em.yourdomain.com)",
-    "Agent mailbox: get_next_mailbox_message() → process → ack_mailbox_message() with lease_token"
+    "Agent mailbox: wait_for_next_message() → process → ack_message() or nack_message() with lease_token",
+    "Mailbox sends: reply_to_message(), reply_to_thread() take ReplyToMessageParams::new().text_body(..); send_mailbox_message() takes &SendMailboxMessageParams::new(to, subject); set .idempotency_key(..) so a retry does not send twice"
   ]
 }
