@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EuroMail::reply_to_thread`: reply to a conversation. It answers the newest message the mailbox received in the thread.
 - `EuroMail::send_mailbox_message` and `SendMailboxMessageParams`: send a new message from a mailbox, or continue one of its threads with `thread_id`. Build the params with `SendMailboxMessageParams::new(to, subject)` and the setters `cc`, `text_body`, `html_body`, `thread_id` and `idempotency_key`.
 - `ReplyToMessageParams::idempotency_key` and `SendMailboxMessageParams::idempotency_key`: sending the same request again with the same key sends nothing and returns the first send. A key reused for a different message is refused with HTTP 409.
-- `MailboxReplyResult::cc`, `thread_id`, `mailbox_message_id` and `recorded`. They take a default value when the server leaves them out.
+- `MailboxReplyResult::cc`, `thread_id`, `mailbox_message_id` and `recorded`. They take a default value when the server leaves them out, and a `null` `cc` reads as an empty list.
 
 ### Changed
 

@@ -109,8 +109,9 @@ pub struct MailboxReplyResult {
     pub message_id: String,
     pub to: String,
     pub subject: String,
-    /// Cc recipients. Empty when there are none or the server did not say.
-    #[serde(default)]
+    /// Cc recipients. Empty when there are none or the server did not say
+    /// (an absent or `null` value).
+    #[serde(default, deserialize_with = "crate::types::deserialize_null_default")]
     pub cc: Vec<String>,
     /// The mailbox thread the message belongs to.
     #[serde(default)]

@@ -1,6 +1,6 @@
 use euromail::{
-    CreateMailboxParams, EuroMail, EuroMailError, ReplyToMessageParams, SendMailboxMessageParams,
-    UpdateAutoResponderParams,
+    CreateMailboxParams, EuroMail, EuroMailError, MailboxReplyResult, ReplyToMessageParams,
+    SendMailboxMessageParams, UpdateAutoResponderParams,
 };
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -296,6 +296,69 @@ async fn test_reply_to_thread_sends_idempotency_key_in_body() {
         )
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn test_reply_to_thread_without_key_omits_it_from_body() {
+    let mock_server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", mock_server.uri());
+
+    // body_json matches the whole body, so a null idempotency_key misses it.
+    Mock::given(method("POST"))
+        .and(path("/v1/agent-mailboxes/mbx_1/threads/thr_1/reply"))
+        .and(body_json(serde_json::json!({ "text_body": "Thanks!" })))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(serde_json::json!({ "data": outbound_message_json() })),
+        )
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    client
+        .reply_to_thread(
+            "mbx_1",
+            "thr_1",
+            ReplyToMessageParams::new().text_body("Thanks!"),
+        )
+        .await
+        .unwrap();
+}
+
+#[test]
+fn test_mailbox_reply_result_reads_older_and_partial_responses() {
+    // A server from before cc, thread_id, mailbox_message_id and recorded.
+    let older: MailboxReplyResult = serde_json::from_value(serde_json::json!({
+        "id": "eml_1",
+        "status": "queued",
+        "message_id": "<out@example.com>",
+        "to": "customer@example.com",
+        "subject": "Re: Hello"
+    }))
+    .unwrap();
+    assert!(older.cc.is_empty());
+    assert_eq!(older.thread_id, None);
+    assert_eq!(older.mailbox_message_id, None);
+    assert_eq!(older.recorded, None);
+
+    // A send that went out but could not be recorded in the thread, with a
+    // null cc: the send result must still parse.
+    let unrecorded: MailboxReplyResult = serde_json::from_value(serde_json::json!({
+        "id": "eml_1",
+        "status": "queued",
+        "message_id": "<out@example.com>",
+        "to": "customer@example.com",
+        "cc": null,
+        "subject": "Re: Hello",
+        "thread_id": "thr_1",
+        "mailbox_message_id": null,
+        "recorded": false
+    }))
+    .unwrap();
+    assert!(unrecorded.cc.is_empty());
+    assert_eq!(unrecorded.thread_id.as_deref(), Some("thr_1"));
+    assert_eq!(unrecorded.mailbox_message_id, None);
+    assert_eq!(unrecorded.recorded, Some(false));
 }
 
 #[tokio::test]
