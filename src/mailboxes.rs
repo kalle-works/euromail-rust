@@ -198,6 +198,7 @@ pub struct ListMessagesParams {
 /// At least one of `text_body` or `html_body` must be set; the server rejects
 /// the request with `422` if both are absent.
 #[derive(Debug, Default, Clone, Serialize)]
+#[non_exhaustive]
 pub struct ReplyToMessageParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text_body: Option<String>,
@@ -219,6 +220,7 @@ pub struct ReplyToMessageParams {
 /// At least one of `text_body` or `html_body` must be set; the server rejects
 /// the request with `422` if both are absent.
 #[derive(Debug, Default, Clone, Serialize)]
+#[non_exhaustive]
 pub struct SendMailboxMessageParams {
     /// Recipient, either a bare address or `Name <address>`.
     pub to: String,
@@ -239,6 +241,92 @@ pub struct SendMailboxMessageParams {
     /// `html_body` and `thread_id` all match.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub idempotency_key: Option<String>,
+}
+
+impl ReplyToMessageParams {
+    /// Start an empty reply. Set at least one body with the chainable
+    /// setters:
+    ///
+    /// ```rust,no_run
+    /// use euromail::ReplyToMessageParams;
+    ///
+    /// let params = ReplyToMessageParams::new()
+    ///     .text_body("Thanks, your order is on its way.")
+    ///     .idempotency_key("reply-msg_1");
+    /// ```
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the plain-text body.
+    pub fn text_body(mut self, text: impl Into<String>) -> Self {
+        self.text_body = Some(text.into());
+        self
+    }
+
+    /// Set the HTML body.
+    pub fn html_body(mut self, html: impl Into<String>) -> Self {
+        self.html_body = Some(html.into());
+        self
+    }
+
+    /// Set the idempotency key for this send, at most 255 bytes. See
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
+        self
+    }
+}
+
+impl SendMailboxMessageParams {
+    /// Start a new message with the required recipient and subject. Set at
+    /// least one body with the chainable setters:
+    ///
+    /// ```rust,no_run
+    /// use euromail::SendMailboxMessageParams;
+    ///
+    /// let params = SendMailboxMessageParams::new("Customer <customer@example.com>", "Your order")
+    ///     .text_body("Your order is on its way.")
+    ///     .idempotency_key("order-1042-shipped");
+    /// ```
+    pub fn new(to: impl Into<String>, subject: impl Into<String>) -> Self {
+        Self {
+            to: to.into(),
+            subject: subject.into(),
+            ..Self::default()
+        }
+    }
+
+    /// Set the CC recipients, replacing any previously set list.
+    pub fn cc(mut self, cc: Vec<String>) -> Self {
+        self.cc = Some(cc);
+        self
+    }
+
+    /// Set the plain-text body.
+    pub fn text_body(mut self, text: impl Into<String>) -> Self {
+        self.text_body = Some(text.into());
+        self
+    }
+
+    /// Set the HTML body.
+    pub fn html_body(mut self, html: impl Into<String>) -> Self {
+        self.html_body = Some(html.into());
+        self
+    }
+
+    /// Continue a conversation of this mailbox: the ID of one of its threads.
+    pub fn thread_id(mut self, thread_id: impl Into<String>) -> Self {
+        self.thread_id = Some(thread_id.into());
+        self
+    }
+
+    /// Set the idempotency key for this send, at most 255 bytes. See
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
+        self
+    }
 }
 
 /// Parameters for updating a mailbox's auto-responder.

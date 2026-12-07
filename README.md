@@ -488,12 +488,10 @@ use euromail::{EuroMail, ReplyToMessageParams};
 # async fn run(mailbox_id: &str, message_id: &str) -> Result<(), euromail::EuroMailError> {
 let client = EuroMail::from_env();
 
-let params = ReplyToMessageParams {
-    text_body: Some("Thanks, your order is on its way.".into()),
-    // One key per message you mean to send.
-    idempotency_key: Some(format!("reply-{message_id}")),
-    ..Default::default()
-};
+// One key per message you mean to send.
+let params = ReplyToMessageParams::new()
+    .text_body("Thanks, your order is on its way.")
+    .idempotency_key(format!("reply-{message_id}"));
 
 let first = client.reply_to_message(mailbox_id, message_id, params.clone()).await?;
 // The same request again, for example after a timeout: nothing new is sent.

@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EuroMail::update_domain` and `UpdateDomainParams`: change a domain's settings with `PATCH /v1/domains/{id}`. Only fields that are set are sent.
 - `Domain::require_tls`: whether mail from the domain is never sent in plain text. Reads as `false` when the server omits it.
 - `EuroMail::reply_to_thread`: reply to a conversation. It answers the newest message the mailbox received in the thread.
-- `EuroMail::send_mailbox_message` and `SendMailboxMessageParams`: send a new message from a mailbox, or continue one of its threads with `thread_id`.
+- `EuroMail::send_mailbox_message` and `SendMailboxMessageParams`: send a new message from a mailbox, or continue one of its threads with `thread_id`. Build the params with `SendMailboxMessageParams::new(to, subject)` and the setters `cc`, `text_body`, `html_body`, `thread_id` and `idempotency_key`.
 - `ReplyToMessageParams::idempotency_key` and `SendMailboxMessageParams::idempotency_key`: sending the same request again with the same key sends nothing and returns the first send. A key reused for a different message is refused with HTTP 409.
 - `MailboxReplyResult::cc`, `thread_id`, `mailbox_message_id` and `recorded`. They take a default value when the server leaves them out.
 
 ### Changed
 
-- `ReplyToMessageParams` has a new public field, so a struct literal that lists every field without `..Default::default()` no longer compiles. Add `..Default::default()`.
+- Breaking: `ReplyToMessageParams` and `SendMailboxMessageParams` are now `#[non_exhaustive]`, so struct literals of these two types no longer compile outside this crate, with or without `..Default::default()`. Use the constructor and setters instead, as with `SendEmailParams`: `ReplyToMessageParams::new().text_body("...").idempotency_key("...")`. `ReplyToMessageParams` has the setters `text_body`, `html_body` and `idempotency_key`.
 
 ## [0.8.0] - 2026-10-28
 
