@@ -1,3 +1,29 @@
+//! Agent mailboxes: inbound addresses for agents, and the replies and new
+//! messages they send.
+//!
+//! # Idempotency keys on mailbox sends
+//!
+//! [`EuroMail::reply_to_message`], [`EuroMail::reply_to_thread`] and
+//! [`EuroMail::send_mailbox_message`] take an optional `idempotency_key`,
+//! sent as a field of the JSON body. Use one key per message you mean to
+//! send, so that retrying after a timeout or a dropped connection cannot
+//! send it twice:
+//!
+//! - The same request again with the same key from the same mailbox within
+//!   7 days sends nothing, uses no quota, and returns the first send (same
+//!   `id`, `message_id` and `thread_id`).
+//! - The same key with a different request, or on another of the three
+//!   methods, is refused with HTTP 409 ([`EuroMailError::Api`] with
+//!   `status: 409`) and nothing is sent. Do not retry it; use a new key.
+//! - Keys are scoped to the mailbox: the same key on another mailbox is a
+//!   separate send.
+//! - A key that is empty or only whitespace counts as no key. A key over
+//!   255 bytes is refused with HTTP 422.
+//!
+//! These keys are separate from the `idempotency_key` of
+//! [`SendEmailParams`](crate::SendEmailParams) (`POST /v1/emails`): a key used
+//! there and the same key used on a mailbox send are two different sends.
+
 use serde::{Deserialize, Serialize};
 
 use crate::client::{DataEnvelope, EuroMail};
@@ -69,14 +95,35 @@ pub struct LeasedMessage {
     pub lease_expires_at: String,
 }
 
-/// Result of replying to a mailbox message via [`EuroMail::reply_to_message`].
+/// A message sent from a mailbox by [`EuroMail::reply_to_message`],
+/// [`EuroMail::reply_to_thread`] or [`EuroMail::send_mailbox_message`]
+/// (the API's `OutboundMessage`).
+///
+/// The fields added in 0.9.0 default when the server omits them, so the
+/// type still deserializes responses from older API versions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MailboxReplyResult {
+    /// The email's ID, as used by [`EuroMail::get_email`].
     pub id: String,
     pub status: String,
     pub message_id: String,
     pub to: String,
     pub subject: String,
+    /// Cc recipients. Empty when there are none or the server did not say
+    /// (an absent or `null` value).
+    #[serde(default, deserialize_with = "crate::types::deserialize_null_default")]
+    pub cc: Vec<String>,
+    /// The mailbox thread the message belongs to.
+    #[serde(default)]
+    pub thread_id: Option<String>,
+    /// The message as recorded in the mailbox's thread; `None` when it could
+    /// not be recorded (see `recorded`).
+    #[serde(default)]
+    pub mailbox_message_id: Option<String>,
+    /// Whether the message was recorded in the mailbox's thread. The email is
+    /// sent either way. `None` when the server did not say.
+    #[serde(default)]
+    pub recorded: Option<bool>,
 }
 
 /// A downloadable attachment on a mailbox message.
@@ -146,16 +193,141 @@ pub struct ListMessagesParams {
     pub offset: Option<i64>,
 }
 
-/// Parameters for replying to a mailbox message.
+/// Parameters for replying to a mailbox message ([`EuroMail::reply_to_message`])
+/// or to a thread ([`EuroMail::reply_to_thread`]).
 ///
 /// At least one of `text_body` or `html_body` must be set; the server rejects
-/// the request with `400` if both are absent.
+/// the request with `422` if both are absent.
 #[derive(Debug, Default, Clone, Serialize)]
+#[non_exhaustive]
 pub struct ReplyToMessageParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text_body: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub html_body: Option<String>,
+    /// Idempotency key for this send, at most 255 bytes. See
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    ///
+    /// Sending the same reply again with the same key sends nothing and
+    /// returns the first send. A reply counts as the same when it goes to the
+    /// same message (or thread) with the same `text_body` and `html_body`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+}
+
+/// Parameters for sending a new message from a mailbox with
+/// [`EuroMail::send_mailbox_message`].
+///
+/// At least one of `text_body` or `html_body` must be set; the server rejects
+/// the request with `422` if both are absent.
+#[derive(Debug, Default, Clone, Serialize)]
+#[non_exhaustive]
+pub struct SendMailboxMessageParams {
+    /// Recipient, either a bare address or `Name <address>`.
+    pub to: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cc: Option<Vec<String>>,
+    pub subject: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub html_body: Option<String>,
+    /// Continue a conversation of this mailbox: the ID of one of its threads.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread_id: Option<String>,
+    /// Idempotency key for this send, at most 255 bytes. See
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    ///
+    /// A message counts as the same when `to`, `cc`, `subject`, `text_body`,
+    /// `html_body` and `thread_id` all match.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+}
+
+impl ReplyToMessageParams {
+    /// Start an empty reply. Set at least one body with the chainable
+    /// setters:
+    ///
+    /// ```rust,no_run
+    /// use euromail::ReplyToMessageParams;
+    ///
+    /// let params = ReplyToMessageParams::new()
+    ///     .text_body("Thanks, your order is on its way.")
+    ///     .idempotency_key("reply-msg_1");
+    /// ```
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the plain-text body.
+    pub fn text_body(mut self, text: impl Into<String>) -> Self {
+        self.text_body = Some(text.into());
+        self
+    }
+
+    /// Set the HTML body.
+    pub fn html_body(mut self, html: impl Into<String>) -> Self {
+        self.html_body = Some(html.into());
+        self
+    }
+
+    /// Set the idempotency key for this send, at most 255 bytes. See
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
+        self
+    }
+}
+
+impl SendMailboxMessageParams {
+    /// Start a new message with the required recipient and subject. Set at
+    /// least one body with the chainable setters:
+    ///
+    /// ```rust,no_run
+    /// use euromail::SendMailboxMessageParams;
+    ///
+    /// let params = SendMailboxMessageParams::new("Customer <customer@example.com>", "Your order")
+    ///     .text_body("Your order is on its way.")
+    ///     .idempotency_key("order-1042-shipped");
+    /// ```
+    pub fn new(to: impl Into<String>, subject: impl Into<String>) -> Self {
+        Self {
+            to: to.into(),
+            subject: subject.into(),
+            ..Self::default()
+        }
+    }
+
+    /// Set the CC recipients, replacing any previously set list.
+    pub fn cc(mut self, cc: Vec<String>) -> Self {
+        self.cc = Some(cc);
+        self
+    }
+
+    /// Set the plain-text body.
+    pub fn text_body(mut self, text: impl Into<String>) -> Self {
+        self.text_body = Some(text.into());
+        self
+    }
+
+    /// Set the HTML body.
+    pub fn html_body(mut self, html: impl Into<String>) -> Self {
+        self.html_body = Some(html.into());
+        self
+    }
+
+    /// Continue a conversation of this mailbox: the ID of one of its threads.
+    pub fn thread_id(mut self, thread_id: impl Into<String>) -> Self {
+        self.thread_id = Some(thread_id.into());
+        self
+    }
+
+    /// Set the idempotency key for this send, at most 255 bytes. See
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
+        self
+    }
 }
 
 /// Parameters for updating a mailbox's auto-responder.
@@ -393,7 +565,9 @@ impl EuroMail {
     /// Send a reply to a message in a mailbox.
     ///
     /// At least one of `text_body`/`html_body` must be set on `params`; the
-    /// server rejects the request otherwise.
+    /// server rejects the request otherwise. Set `params.idempotency_key` to
+    /// make a retry safe: see
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
     pub async fn reply_to_message(
         &self,
         mailbox_id: &str,
@@ -403,6 +577,45 @@ impl EuroMail {
         self.post(
             &format!("/v1/agent-mailboxes/{mailbox_id}/messages/{message_id}/reply"),
             &params,
+        )
+        .await
+    }
+
+    /// Reply to a conversation: answers the newest message the mailbox
+    /// received in the thread, so the caller does not have to pick a message.
+    ///
+    /// At least one of `text_body`/`html_body` must be set on `params`; the
+    /// server rejects the request otherwise. Set `params.idempotency_key` to
+    /// make a retry safe: see
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    pub async fn reply_to_thread(
+        &self,
+        mailbox_id: &str,
+        thread_id: &str,
+        params: ReplyToMessageParams,
+    ) -> Result<MailboxReplyResult, EuroMailError> {
+        self.post(
+            &format!("/v1/agent-mailboxes/{mailbox_id}/threads/{thread_id}/reply"),
+            &params,
+        )
+        .await
+    }
+
+    /// Send a new message from a mailbox, or continue one of its threads by
+    /// setting `params.thread_id`.
+    ///
+    /// At least one of `text_body`/`html_body` must be set on `params`; the
+    /// server rejects the request otherwise. Set `params.idempotency_key` to
+    /// make a retry safe: see
+    /// [idempotency keys on mailbox sends](crate::mailboxes#idempotency-keys-on-mailbox-sends).
+    pub async fn send_mailbox_message(
+        &self,
+        mailbox_id: &str,
+        params: &SendMailboxMessageParams,
+    ) -> Result<MailboxReplyResult, EuroMailError> {
+        self.post(
+            &format!("/v1/agent-mailboxes/{mailbox_id}/messages"),
+            params,
         )
         .await
     }

@@ -89,7 +89,7 @@ pub use errors::EuroMailError;
 pub use mailboxes::{
     AgentMailbox, AutoResponderConfig, CreateMailboxParams, LeasedMessage, ListMessagesParams,
     MailboxAnalytics, MailboxAttachmentUrl, MailboxContact, MailboxMessage, MailboxReplyResult,
-    ReplyToMessageParams, UpdateAutoResponderParams,
+    ReplyToMessageParams, SendMailboxMessageParams, UpdateAutoResponderParams,
 };
 pub use types::*;
 pub use webhook_signature::{

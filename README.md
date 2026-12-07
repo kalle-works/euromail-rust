@@ -9,7 +9,7 @@ Official Rust SDK for the [EuroMail](https://euromail.dev) transactional email s
 
 ```toml
 [dependencies]
-euromail = "0.8"
+euromail = "0.9"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -478,11 +478,36 @@ loop {
 # async fn handle(_msg: &euromail::MailboxMessage) -> Result<(), euromail::EuroMailError> { Ok(()) }
 ```
 
+### Retrying a mailbox send
+
+`reply_to_message`, `reply_to_thread` and `send_mailbox_message` take an optional `idempotency_key`. Say a send times out and you send it again with the same key: the API doesn't send a second email. It returns the first one, with the same `id`, `message_id` and `thread_id`, and the retry costs no quota.
+
+```rust
+use euromail::{EuroMail, ReplyToMessageParams};
+
+# async fn run(mailbox_id: &str, message_id: &str) -> Result<(), euromail::EuroMailError> {
+let client = EuroMail::from_env();
+
+// One key per message you mean to send.
+let params = ReplyToMessageParams::new()
+    .text_body("Thanks, your order is on its way.")
+    .idempotency_key(format!("reply-{message_id}"));
+
+let first = client.reply_to_message(mailbox_id, message_id, params.clone()).await?;
+// The same request again, for example after a timeout: nothing new is sent.
+let retry = client.reply_to_message(mailbox_id, message_id, params).await?;
+assert_eq!(first.id, retry.id);
+# Ok(())
+# }
+```
+
+A key is kept for 7 days and belongs to one mailbox. If you reuse it for a different message, or on another of the three methods, the call fails with `EuroMailError::Api { status: 409, .. }` and nothing is sent. Retrying won't help; use a new key. These keys have nothing to do with `SendEmailParams::idempotency_key` on `send_email`.
+
 Other methods:
 
 - Mailboxes: `list_mailboxes`, `get_mailbox`, `delete_mailbox`
-- Messages: `list_mailbox_messages`, `delete_mailbox_message`, `search_mailbox_messages`, `reply_to_message`, `update_message_labels`, `get_message_attachment_urls`
-- Threads: `list_mailbox_threads`, `get_mailbox_thread`
+- Messages: `list_mailbox_messages`, `delete_mailbox_message`, `search_mailbox_messages`, `reply_to_message`, `send_mailbox_message`, `update_message_labels`, `get_message_attachment_urls`
+- Threads: `list_mailbox_threads`, `get_mailbox_thread`, `reply_to_thread`
 - Contacts & analytics: `list_mailbox_contacts`, `get_mailbox_analytics`
 - Auto-responder: `update_auto_responder`
 
