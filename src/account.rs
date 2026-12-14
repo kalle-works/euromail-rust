@@ -1,8 +1,16 @@
 use crate::client::EuroMail;
 use crate::errors::EuroMailError;
-use crate::types::Account;
+use crate::types::{Account, AccountTracking};
 
 impl EuroMail {
+    /// Set both tracking defaults. Requires account:admin.
+    pub async fn set_account_tracking(
+        &self,
+        settings: &AccountTracking,
+    ) -> Result<AccountTracking, EuroMailError> {
+        self.put("/v1/account/tracking", settings).await
+    }
+
     /// Get the account associated with the current API key.
     pub async fn get_account(&self) -> Result<Account, EuroMailError> {
         self.get("/v1/account").await

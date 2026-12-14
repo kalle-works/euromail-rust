@@ -724,3 +724,29 @@ async fn test_update_auto_responder() {
     assert!(config.auto_responder_enabled);
     assert_eq!(config.auto_responder_rules[0]["match"], "*");
 }
+
+#[tokio::test]
+async fn test_update_mailbox() {
+    let server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", server.uri());
+    Mock::given(method("PATCH"))
+        .and(path("/v1/agent-mailboxes/mbx_1"))
+        .and(body_json(serde_json::json!({"skip_spam_webhooks": false})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "data": {
+                "skip_spam_webhooks": false,
+                "id": "mbx_1",
+                "account_id": "acc_1",
+                "local_part": "agent",
+                "domain": "mail.example.com",
+                "address": "agent@mail.example.com",
+                "display_name": "Support Agent",
+                "created_at": "2026-04-13T12:00:00Z"
+            }
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = client.update_mailbox("mbx_1", false).await.unwrap();
+    assert!(!result.skip_spam_webhooks);
+}

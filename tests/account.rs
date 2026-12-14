@@ -33,3 +33,24 @@ async fn test_get_account() {
     assert_eq!(account.monthly_quota, 100000);
     assert_eq!(account.emails_sent_this_month, 4500);
 }
+
+#[tokio::test]
+async fn tracking_preserves_false() {
+    let server = MockServer::start().await;
+    let client = EuroMail::with_base_url("test-key", server.uri());
+    let settings = euromail::AccountTracking {
+        open_tracking: false,
+        click_tracking: true,
+    };
+    Mock::given(method("PUT"))
+        .and(path("/v1/account/tracking"))
+        .and(wiremock::matchers::body_json(settings))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({"data":settings})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let actual = client.set_account_tracking(&settings).await.unwrap();
+    assert!(!actual.open_tracking && actual.click_tracking);
+}
