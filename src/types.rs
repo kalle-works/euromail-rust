@@ -16,6 +16,8 @@ where
 /// Your EuroMail account details and quota usage.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Account {
+    pub open_tracking: Option<bool>,
+    pub click_tracking: Option<bool>,
     pub id: String,
     pub name: String,
     pub email: String,
@@ -418,6 +420,18 @@ pub struct Email {
 /// A delivery lifecycle event (sent, delivered, bounced, opened, clicked, etc.).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EmailEvent {
+    #[serde(default)]
+    pub raw_payload: Option<serde_json::Value>,
+    #[serde(default)]
+    pub link_url: Option<String>,
+    #[serde(default)]
+    pub ip_address: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    #[serde(default)]
+    pub diagnostic_code: Option<String>,
+    #[serde(default)]
+    pub remote_mta: Option<String>,
     pub id: String,
     pub email_id: String,
     pub account_id: String,
@@ -485,6 +499,8 @@ pub struct UpdateTemplateParams {
 /// A sending domain registered with your account.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Domain {
+    #[serde(default)]
+    pub sending_subdomain: Option<String>,
     pub id: String,
     pub account_id: String,
     pub domain: String,
@@ -1021,6 +1037,18 @@ pub struct DeadLetter {
 /// An email received on one of your verified domains.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InboundEmail {
+    #[serde(default)]
+    pub sender_country_name: Option<String>,
+    #[serde(default)]
+    pub sender_country: Option<String>,
+    #[serde(default)]
+    pub sender_helo: Option<String>,
+    #[serde(default)]
+    pub sender_service: Option<String>,
+    #[serde(default)]
+    pub sender_hostname_status: Option<String>,
+    #[serde(default)]
+    pub sender_hostname: Option<String>,
     pub id: String,
     pub account_id: String,
     pub domain_id: String,
@@ -1565,4 +1593,11 @@ pub struct Pagination {
     pub per_page: i64,
     pub total: i64,
     pub total_pages: i64,
+}
+
+/// Account defaults before domain or message overrides.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct AccountTracking {
+    pub open_tracking: bool,
+    pub click_tracking: bool,
 }

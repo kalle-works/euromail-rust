@@ -33,6 +33,8 @@ use crate::types::ListParams;
 /// An agent mailbox — a persistent inbound email address bound to an account.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentMailbox {
+    #[serde(default)]
+    pub skip_spam_webhooks: bool,
     pub id: String,
     pub account_id: String,
     pub local_part: String,
@@ -51,6 +53,18 @@ pub struct AgentMailbox {
 /// A message delivered to an agent mailbox.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MailboxMessage {
+    #[serde(default)]
+    pub sender_country_name: Option<String>,
+    #[serde(default)]
+    pub sender_country: Option<String>,
+    #[serde(default)]
+    pub sender_helo: Option<String>,
+    #[serde(default)]
+    pub sender_service: Option<String>,
+    #[serde(default)]
+    pub sender_hostname_status: Option<String>,
+    #[serde(default)]
+    pub sender_hostname: Option<String>,
     pub id: String,
     pub mailbox_id: String,
     pub account_id: String,
@@ -393,6 +407,19 @@ impl EuroMail {
         let envelope: DataEnvelope<Vec<AgentMailbox>> =
             self.get_with_query("/v1/agent-mailboxes", &query).await?;
         Ok(envelope.data)
+    }
+
+    /// Choose whether spam messages skip webhook delivery.
+    pub async fn update_mailbox(
+        &self,
+        id: &str,
+        skip_spam_webhooks: bool,
+    ) -> Result<AgentMailbox, EuroMailError> {
+        self.patch(
+            &format!("/v1/agent-mailboxes/{id}"),
+            &serde_json::json!({"skip_spam_webhooks": skip_spam_webhooks}),
+        )
+        .await
     }
 
     /// Retrieve a single agent mailbox by ID.
