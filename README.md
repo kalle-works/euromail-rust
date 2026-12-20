@@ -1,6 +1,6 @@
 # euromail
 
-Official Rust SDK for the [EuroMail](https://euromail.dev) transactional email service.
+Official Rust SDK for the [EuroMail.dev](https://euromail.dev/) transactional email API. We run the delivery engine and email databases in Finland.
 
 [![Crates.io](https://img.shields.io/crates/v/euromail.svg)](https://crates.io/crates/euromail)
 [![docs.rs](https://docs.rs/euromail/badge.svg)](https://docs.rs/euromail)

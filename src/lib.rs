@@ -1,6 +1,6 @@
-//! # EuroMail
+//! # EuroMail.dev
 //!
-//! Official Rust SDK for the [EuroMail](https://euromail.dev) transactional email service.
+//! Official Rust SDK for the [EuroMail.dev](https://euromail.dev/) transactional email API.
 //!
 //! ## Quick start
 //!
