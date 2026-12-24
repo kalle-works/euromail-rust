@@ -1,6 +1,6 @@
 # euromail
 
-Official Rust SDK for the [EuroMail](https://euromail.dev) transactional email service.
+Official Rust SDK for the [EuroMail.dev](https://euromail.dev/) transactional email API. We run the delivery engine and email databases in Finland.
 
 [![Crates.io](https://img.shields.io/crates/v/euromail.svg)](https://crates.io/crates/euromail)
 [![docs.rs](https://docs.rs/euromail/badge.svg)](https://docs.rs/euromail)
@@ -9,7 +9,7 @@ Official Rust SDK for the [EuroMail](https://euromail.dev) transactional email s
 
 ```toml
 [dependencies]
-euromail = "0.8"
+euromail = "0.9"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -173,6 +173,12 @@ let verification = client.verify_domain(&domain.id).await?;
 if verification.fully_verified {
     println!("Domain verified!");
 }
+
+// Never send this domain's mail in plain text (needs the domains:manage scope)
+let domain = client
+    .update_domain(&domain.id, &UpdateDomainParams { require_tls: Some(true) })
+    .await?;
+assert!(domain.require_tls);
 
 // List all domains
 let domains = client.list_domains(None).await?;
@@ -472,11 +478,36 @@ loop {
 # async fn handle(_msg: &euromail::MailboxMessage) -> Result<(), euromail::EuroMailError> { Ok(()) }
 ```
 
+### Retrying a mailbox send
+
+`reply_to_message`, `reply_to_thread` and `send_mailbox_message` take an optional `idempotency_key`. Say a send times out and you send it again with the same key: the API doesn't send a second email. It returns the first one, with the same `id`, `message_id` and `thread_id`, and the retry costs no quota.
+
+```rust
+use euromail::{EuroMail, ReplyToMessageParams};
+
+# async fn run(mailbox_id: &str, message_id: &str) -> Result<(), euromail::EuroMailError> {
+let client = EuroMail::from_env();
+
+// One key per message you mean to send.
+let params = ReplyToMessageParams::new()
+    .text_body("Thanks, your order is on its way.")
+    .idempotency_key(format!("reply-{message_id}"));
+
+let first = client.reply_to_message(mailbox_id, message_id, params.clone()).await?;
+// The same request again, for example after a timeout: nothing new is sent.
+let retry = client.reply_to_message(mailbox_id, message_id, params).await?;
+assert_eq!(first.id, retry.id);
+# Ok(())
+# }
+```
+
+A key is kept for 7 days and belongs to one mailbox. If you reuse it for a different message, or on another of the three methods, the call fails with `EuroMailError::Api { status: 409, .. }` and nothing is sent. Retrying won't help; use a new key. These keys have nothing to do with `SendEmailParams::idempotency_key` on `send_email`.
+
 Other methods:
 
 - Mailboxes: `list_mailboxes`, `get_mailbox`, `delete_mailbox`
-- Messages: `list_mailbox_messages`, `delete_mailbox_message`, `search_mailbox_messages`, `reply_to_message`, `update_message_labels`, `get_message_attachment_urls`
-- Threads: `list_mailbox_threads`, `get_mailbox_thread`
+- Messages: `list_mailbox_messages`, `delete_mailbox_message`, `search_mailbox_messages`, `reply_to_message`, `send_mailbox_message`, `update_message_labels`, `get_message_attachment_urls`
+- Threads: `list_mailbox_threads`, `get_mailbox_thread`, `reply_to_thread`
 - Contacts & analytics: `list_mailbox_contacts`, `get_mailbox_analytics`
 - Auto-responder: `update_auto_responder`
 
@@ -485,3 +516,9 @@ See the [Agent Mailboxes guide](https://euromail.dev/docs/guides/agent-mailboxes
 ## License
 
 MIT
+
+## Tracking and mailbox settings (unreleased)
+
+Changing the sending subdomain with `update_sending_subdomain` resets DNS verification. Publish the returned records and verify the domain again. Use `update_mailbox` to skip spam webhooks while retaining messages. Set both open and click tracking defaults with `set_account_tracking` using an account admin key.
+
+An `opened_proxy` event records an image fetch. Keep these out of human open counts. A `cc_failed` or `bcc_failed` event describes the copy recipient in the event payload, independently of the primary recipient.

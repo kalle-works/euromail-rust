@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize `null` JSON values as `Default::default()` instead of failing.
-fn deserialize_null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+pub(crate) fn deserialize_null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
     T: Default + Deserialize<'de>,
@@ -16,6 +16,8 @@ where
 /// Your EuroMail account details and quota usage.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Account {
+    pub open_tracking: Option<bool>,
+    pub click_tracking: Option<bool>,
     pub id: String,
     pub name: String,
     pub email: String,
@@ -418,6 +420,18 @@ pub struct Email {
 /// A delivery lifecycle event (sent, delivered, bounced, opened, clicked, etc.).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EmailEvent {
+    #[serde(default)]
+    pub raw_payload: Option<serde_json::Value>,
+    #[serde(default)]
+    pub link_url: Option<String>,
+    #[serde(default)]
+    pub ip_address: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    #[serde(default)]
+    pub diagnostic_code: Option<String>,
+    #[serde(default)]
+    pub remote_mta: Option<String>,
     pub id: String,
     pub email_id: String,
     pub account_id: String,
@@ -485,6 +499,8 @@ pub struct UpdateTemplateParams {
 /// A sending domain registered with your account.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Domain {
+    #[serde(default)]
+    pub sending_subdomain: Option<String>,
     pub id: String,
     pub account_id: String,
     pub domain: String,
@@ -505,9 +521,22 @@ pub struct Domain {
     /// DNS host detected for the domain (e.g. `"cloudflare"`), or `None` before the first check.
     #[serde(default)]
     pub detected_provider: Option<String>,
+    /// When `true`, mail from this domain is never sent in plain text. Missing in
+    /// responses from older servers, which read as `false`.
+    #[serde(default)]
+    pub require_tls: bool,
     pub verified_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// Parameters for updating a domain. Only provided fields are changed; an empty
+/// body changes nothing.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct UpdateDomainParams {
+    /// Never send this domain's mail in plain text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub require_tls: Option<bool>,
 }
 
 /// A DNS record required for domain verification.
@@ -959,16 +988,18 @@ pub struct DomainAnalytics {
     pub sent: i64,
     pub delivered: i64,
     pub bounced: i64,
-    /// Delivered emails to this domain that carried an open pixel.
+    /// Delivered emails to this domain that carried an open pixel. `None` when not
+    /// known for every day in the period.
     #[serde(default)]
-    pub opens_tracked: i64,
-    /// Delivered emails to this domain whose links were tracked.
+    pub opens_tracked: Option<i64>,
+    /// Delivered emails to this domain whose links were tracked. `None` when not
+    /// known for every day in the period.
     #[serde(default)]
-    pub clicks_tracked: i64,
-    /// `None` when no delivered email to this domain had open tracking.
+    pub clicks_tracked: Option<i64>,
+    /// `None` when `opens_tracked` is zero or unknown.
     #[serde(default, deserialize_with = "deserialize_optional_f64_or_string")]
     pub open_rate: Option<f64>,
-    /// `None` when no delivered email to this domain had click tracking.
+    /// `None` when `clicks_tracked` is zero or unknown.
     #[serde(default, deserialize_with = "deserialize_optional_f64_or_string")]
     pub click_rate: Option<f64>,
 }
@@ -1018,6 +1049,18 @@ pub struct DeadLetter {
 /// An email received on one of your verified domains.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InboundEmail {
+    #[serde(default)]
+    pub sender_country_name: Option<String>,
+    #[serde(default)]
+    pub sender_country: Option<String>,
+    #[serde(default)]
+    pub sender_helo: Option<String>,
+    #[serde(default)]
+    pub sender_service: Option<String>,
+    #[serde(default)]
+    pub sender_hostname_status: Option<String>,
+    #[serde(default)]
+    pub sender_hostname: Option<String>,
     pub id: String,
     pub account_id: String,
     pub domain_id: String,
@@ -1562,4 +1605,11 @@ pub struct Pagination {
     pub per_page: i64,
     pub total: i64,
     pub total_pages: i64,
+}
+
+/// Account defaults before domain or message overrides.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct AccountTracking {
+    pub open_tracking: bool,
+    pub click_tracking: bool,
 }

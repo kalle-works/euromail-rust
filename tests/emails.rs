@@ -376,3 +376,14 @@ async fn test_send_email_sandbox_response() {
     assert!(response.sandbox);
     assert!(response.scheduled_at.is_none());
 }
+
+#[test]
+fn copy_events_keep_recipient_and_diagnostic() {
+    let event: euromail::EmailEvent = serde_json::from_value(serde_json::json!({
+      "id":"event","account_id":"a","email_id":"e","created_at":"2026-12-01T00:00:00Z",
+      "event_type":"cc_failed","raw_payload":{"recipient":"cc@example.org"},"diagnostic_code":"550"
+    }))
+    .unwrap();
+    assert_eq!(event.raw_payload.unwrap()["recipient"], "cc@example.org");
+    assert_eq!(event.diagnostic_code.as_deref(), Some("550"));
+}

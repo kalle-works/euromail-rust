@@ -4,7 +4,7 @@ use crate::client::EuroMail;
 use crate::errors::EuroMailError;
 use crate::types::{
     Domain, DomainVerificationResult, ListParams, PaginatedResponse, TrackingDomainResponse,
-    TrackingDomainVerification,
+    TrackingDomainVerification, UpdateDomainParams,
 };
 
 #[derive(Serialize)]
@@ -23,9 +23,34 @@ impl EuroMail {
         self.post("/v1/domains", &body).await
     }
 
+    /// Change the sending subdomain. DNS verification will reset.
+    pub async fn update_sending_subdomain(
+        &self,
+        id: &str,
+        sending_subdomain: &str,
+    ) -> Result<Domain, EuroMailError> {
+        self.put(
+            &format!("/v1/domains/{id}/sending-subdomain"),
+            &serde_json::json!({"sending_subdomain": sending_subdomain}),
+        )
+        .await
+    }
+
     /// Get a domain by ID.
     pub async fn get_domain(&self, domain_id: &str) -> Result<Domain, EuroMailError> {
         self.get(&format!("/v1/domains/{domain_id}")).await
+    }
+
+    /// Update a domain's settings. Only the fields set in `params` change.
+    ///
+    /// Requires the `domains:manage` scope.
+    pub async fn update_domain(
+        &self,
+        domain_id: &str,
+        params: &UpdateDomainParams,
+    ) -> Result<Domain, EuroMailError> {
+        self.patch(&format!("/v1/domains/{domain_id}"), params)
+            .await
     }
 
     /// Trigger DNS verification for a domain.

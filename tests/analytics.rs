@@ -150,6 +150,16 @@ async fn test_get_analytics_domains_reads_a_missing_rate() {
                     "clicks_tracked": 100,
                     "open_rate": null,
                     "click_rate": "12.5"
+                },
+                {
+                    "domain": "example.org",
+                    "sent": 10,
+                    "delivered": 10,
+                    "bounced": 0,
+                    "opens_tracked": null,
+                    "clicks_tracked": null,
+                    "open_rate": null,
+                    "click_rate": null
                 }
             ],
             "period": {
@@ -163,7 +173,10 @@ async fn test_get_analytics_domains_reads_a_missing_rate() {
     let result = client.get_analytics_domains(None).await.unwrap();
     assert_eq!(result.data[0].open_rate, None);
     assert_eq!(result.data[0].click_rate, Some(12.5));
-    assert_eq!(result.data[0].clicks_tracked, 100);
+    assert_eq!(result.data[0].opens_tracked, Some(0));
+    assert_eq!(result.data[0].clicks_tracked, Some(100));
+    assert_eq!(result.data[1].opens_tracked, None);
+    assert_eq!(result.data[1].clicks_tracked, None);
 }
 
 #[tokio::test]

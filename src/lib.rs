@@ -1,6 +1,6 @@
-//! # EuroMail
+//! # EuroMail.dev
 //!
-//! Official Rust SDK for the [EuroMail](https://euromail.dev) transactional email service.
+//! Official Rust SDK for the [EuroMail.dev](https://euromail.dev/) transactional email API.
 //!
 //! ## Quick start
 //!
@@ -89,7 +89,7 @@ pub use errors::EuroMailError;
 pub use mailboxes::{
     AgentMailbox, AutoResponderConfig, CreateMailboxParams, LeasedMessage, ListMessagesParams,
     MailboxAnalytics, MailboxAttachmentUrl, MailboxContact, MailboxMessage, MailboxReplyResult,
-    ReplyToMessageParams, UpdateAutoResponderParams,
+    ReplyToMessageParams, SendMailboxMessageParams, UpdateAutoResponderParams,
 };
 pub use types::*;
 pub use webhook_signature::{
