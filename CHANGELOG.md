@@ -7,13 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
 ### Changed
 
-- `DomainAnalytics::open_rate` and `click_rate` are now `Option<f64>` and can be `None`. The API returns `null` when no delivered mail to that domain had open or click tracking, because 0% would say nobody opened it. This changes the field's type, so code that reads these fields needs updating.
+- Breaking: `DomainAnalytics::open_rate` and `click_rate` are now `Option<f64>` and can be `None`. The API returns `null` when no delivered mail to that domain had open or click tracking, because 0% would say nobody opened it. This changes the field's type, so code that reads these fields needs updating.
+- Breaking for code that builds these types with struct literals: `Account`, `EmailEvent`, `Domain`, `InboundEmail`, `AgentMailbox` and `MailboxMessage` have new public fields, listed below.
 
 ### Added
 
 - `DomainAnalytics::opens_tracked` and `clicks_tracked` show how many delivered emails each rate is out of. They are `None` when not known for every day in the period.
+- `EuroMail::set_account_tracking` and `AccountTracking`: set the account's default open and click tracking. `Account` gains `open_tracking` and `click_tracking`.
+- `EuroMail::update_sending_subdomain` and `Domain::sending_subdomain`: change and read a domain's sending subdomain.
+- `EuroMail::update_mailbox` and `AgentMailbox::skip_spam_webhooks`: choose whether a mailbox skips webhooks for spam.
+- `EmailEvent` gains `diagnostic_code`, `remote_mta`, `raw_payload`, `link_url`, `ip_address` and `user_agent`.
+- `InboundEmail` and `MailboxMessage` gain `sender_hostname`, `sender_hostname_status`, `sender_helo`, `sender_service`, `sender_country` and `sender_country_name`: what is known about the server that sent the message.
 
 ## [0.9.0] - 2026-12-07
 

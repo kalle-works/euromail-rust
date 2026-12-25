@@ -9,7 +9,7 @@ Official Rust SDK for the [EuroMail.dev](https://euromail.dev/) transactional em
 
 ```toml
 [dependencies]
-euromail = "0.9"
+euromail = "0.10"
 tokio = { version = "1", features = ["full"] }
 ```
 
