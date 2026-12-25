@@ -12,7 +12,7 @@
     "target"
   ],
   "rules": [
-    "Add to Cargo.toml: euromail = \"0.9\"",
+    "Add to Cargo.toml: euromail = \"0.10\"",
     "Initialize: let client = EuroMail::new(std::env::var(\"EUROMAIL_API_KEY\").unwrap())",
     "send_email() is async and takes &SendEmailParams; build it with SendEmailParams::new(from, to) and chainable setters (.subject(), .html_body(), ...), struct literals do not compile",
     "Returns SendEmailResponse with .id and .status where status is 'queued'",
