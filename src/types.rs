@@ -134,7 +134,7 @@ pub struct SendEmailParams {
     /// File attachments (base64-encoded content).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attachments: Option<Vec<Attachment>>,
-    /// Prevents duplicate sends when retrying — the API de-duplicates on this key.
+    /// Prevents duplicate sends when retrying. The API de-duplicates on this key.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub idempotency_key: Option<String>,
     /// RFC 3339 timestamp for delayed sending (e.g. `"2026-05-01T09:00:00Z"`).
@@ -346,7 +346,7 @@ pub struct SendBatchParams {
     pub emails: Vec<SendEmailParams>,
 }
 
-/// Response from a batch send — contains both successes and per-email errors.
+/// Response from a batch send. Contains both successes and per-email errors.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SendBatchResponse {
     /// Successfully queued emails.
@@ -764,7 +764,7 @@ pub struct ListContactsParams {
     pub status: Option<String>,
 }
 
-/// Maximum delay (in seconds) the API accepts for a welcome email — 7 days.
+/// Maximum delay (in seconds) the API accepts for a welcome email: 7 days.
 pub const MAX_WELCOME_DELAY_SECONDS: i32 = 604_800;
 
 /// Welcome email configuration for a contact list.
@@ -797,7 +797,7 @@ pub struct WelcomeEmailConfig {
 /// Parameters for `PUT /v1/contact-lists/{id}/welcome-email`.
 ///
 /// When `enabled` is `true`, either `template_id` or one of `html_body` /
-/// `text_body` must be supplied — `template_id` and inline bodies are mutually
+/// `text_body` must be supplied. `template_id` and inline bodies are mutually
 /// exclusive.
 #[derive(Debug, Clone, Serialize, Default)]
 #[non_exhaustive]
@@ -827,7 +827,7 @@ pub struct ConfigureWelcomeEmailParams {
 }
 
 impl ConfigureWelcomeEmailParams {
-    /// Start a disabled welcome-email config — turns the feature off when sent.
+    /// Start a disabled welcome-email config. Turns the feature off when sent.
     ///
     /// Use [`enable`](Self::enable) to switch on, then chain setters:
     ///
@@ -1135,12 +1135,12 @@ pub struct CreateApiKeyParams {
     pub scopes: Option<Vec<String>>,
 }
 
-/// Response from creating an API key — includes the full key (shown only once).
+/// Response from creating an API key. Includes the full key (shown only once).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateApiKeyResponse {
     pub id: String,
     pub name: String,
-    /// The full API key. Store this securely — it cannot be retrieved again.
+    /// The full API key. Store this securely. It cannot be retrieved again.
     pub key: String,
     /// First characters of the key for identification (e.g. `"em_live_abc"`).
     pub key_prefix: String,

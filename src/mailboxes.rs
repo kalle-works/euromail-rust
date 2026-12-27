@@ -30,7 +30,7 @@ use crate::client::{DataEnvelope, EuroMail};
 use crate::errors::{ApiErrorBody, EuroMailError};
 use crate::types::ListParams;
 
-/// An agent mailbox — a persistent inbound email address bound to an account.
+/// An agent mailbox: a persistent inbound email address bound to an account.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentMailbox {
     #[serde(default)]
@@ -145,7 +145,7 @@ pub struct MailboxReplyResult {
 /// Normally each item carries a pre-signed download `url` (valid ~1 hour) plus
 /// `content_type`, `size`, and `expires_in_seconds`. If the attachment bytes
 /// were never persisted to object storage, the server instead returns the raw
-/// stored metadata, which may omit `url`/`expires_in_seconds` — hence every
+/// stored metadata, which may omit `url`/`expires_in_seconds`, hence every
 /// field is optional and defaults so both response shapes deserialize cleanly.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MailboxAttachmentUrl {

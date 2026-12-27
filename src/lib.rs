@@ -29,20 +29,20 @@
 //!
 //! ## Features
 //!
-//! - **Emails** — send, batch send, cancel, and track delivery status
-//! - **Templates** — create and manage reusable email templates
-//! - **Domains** — register and verify sending domains (SPF, DKIM, DMARC)
-//! - **Webhooks** — subscribe to delivery events (sent, bounced, opened, etc.)
-//! - **Contact lists** — manage subscriber lists with bulk operations
-//! - **Suppressions** — maintain bounce/complaint suppression lists
-//! - **Analytics** — query delivery metrics, timeseries, and per-domain breakdowns
-//! - **Inbound** — receive and route incoming emails
-//! - **Agent mailboxes** — persistent mailboxes for AI agents with lease/ack/nack delivery
-//! - **API keys** — create scoped keys with fine-grained permissions
-//! - **GDPR** — export and erase personal data
-//! - **Audit logs** — review account activity
-//! - **Dead letters** — inspect and retry failed deliveries
-//! - **Insights** — trigger AI-generated operational reports
+//! - **Emails**: send, batch send, cancel, and track delivery status
+//! - **Templates**: create and manage reusable email templates
+//! - **Domains**: register and verify sending domains (SPF, DKIM, DMARC)
+//! - **Webhooks**: subscribe to delivery events (sent, bounced, opened, etc.)
+//! - **Contact lists**: manage subscriber lists with bulk operations
+//! - **Suppressions**: maintain bounce/complaint suppression lists
+//! - **Analytics**: query delivery metrics, timeseries, and per-domain breakdowns
+//! - **Inbound**: receive and route incoming emails
+//! - **Agent mailboxes**: persistent mailboxes for AI agents with lease/ack/nack delivery
+//! - **API keys**: create scoped keys with fine-grained permissions
+//! - **GDPR**: export and erase personal data
+//! - **Audit logs**: review account activity
+//! - **Dead letters**: inspect and retry failed deliveries
+//! - **Insights**: trigger AI-generated operational reports
 //!
 //! ## Verifying webhook signatures
 //!
