@@ -96,11 +96,10 @@ assert_eq!(response.status, "scheduled");
 ### Scheduling, tracking, and marketing sends
 
 Single sends default to `transactional = true`, which omits `List-Unsubscribe`
-headers so Gmail routes the message to Primary instead of Promotions — the
-right default for password resets and receipts. For marketing or newsletter
-mail, opt in to `List-Unsubscribe` with `transactional(false)`, and route it
-through its own message stream to keep its reputation isolated from
-transactional sends:
+headers so Gmail routes the message to Primary instead of Promotions.
+Keep that for password resets and receipts. For marketing or newsletter
+mail, opt in to `List-Unsubscribe` with `transactional(false)` and name the
+`marketing` stream:
 
 ```rust
 client.send_email(
@@ -110,7 +109,7 @@ client.send_email(
         .send_at("2026-08-01T09:00:00Z") // schedule delivery
         .tracking(true) // per-email open/click override
         .transactional(false) // adds List-Unsubscribe for marketing/newsletter mail
-        .stream("marketing"), // isolate reputation from transactional sends
+        .stream("marketing"), // the stream for campaigns
 ).await?;
 ```
 
@@ -218,13 +217,13 @@ use euromail::{CreateWebhookParams, UpdateWebhookParams};
 
 let webhook = client.create_webhook(&CreateWebhookParams {
     url: "https://yourdomain.com/webhooks/euromail".into(),
-    events: vec!["delivered".into(), "bounced".into(), "complained".into()],
+    events: vec!["sent".into(), "bounced".into(), "complained".into()],
 }).await?;
 
 // Update
 client.update_webhook(&webhook.id, &UpdateWebhookParams {
     url: "https://yourdomain.com/webhooks/v2".into(),
-    events: vec!["delivered".into(), "bounced".into()],
+    events: vec!["sent".into(), "bounced".into()],
     is_active: true,
 }).await?;
 
@@ -236,7 +235,7 @@ let webhooks = client.list_webhooks(None).await?;
 client.delete_webhook(&webhook.id).await?;
 ```
 
-Supported events: `sent`, `delivered`, `bounced`, `opened`, `clicked`, `complained`, `email.inbound`
+Supported events: `sent`, `deferred`, `bounced`, `failed`, `opened`, `clicked`, `complained`, `email.inbound`, `mailbox.message.received`, `account.auto_paused`, `insights.generated`. `sent` means the recipient's mail server accepted the message.
 
 ## Suppressions
 
@@ -517,7 +516,7 @@ See the [Agent Mailboxes guide](https://euromail.dev/docs/guides/agent-mailboxes
 
 MIT
 
-## Tracking and mailbox settings (unreleased)
+## Tracking and mailbox settings
 
 Changing the sending subdomain with `update_sending_subdomain` resets DNS verification. Publish the returned records and verify the domain again. Use `update_mailbox` to skip spam webhooks while retaining messages. Set both open and click tracking defaults with `set_account_tracking` using an account admin key.
 
