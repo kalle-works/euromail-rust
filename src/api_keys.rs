@@ -5,7 +5,7 @@ use crate::types::{ApiKey, CreateApiKeyParams, CreateApiKeyResponse};
 impl EuroMail {
     /// Create a new API key with optional scoped permissions.
     ///
-    /// The full key is returned only in this response — store it securely.
+    /// The full key is returned only in this response. Store it securely.
     pub async fn create_api_key(
         &self,
         params: &CreateApiKeyParams,

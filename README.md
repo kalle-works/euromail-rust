@@ -465,7 +465,7 @@ loop {
 
     match handle(&leased.data).await {
         Ok(_) => {
-            // Ack when done — message will not be redelivered
+            // Ack when done. The message will not be redelivered
             client.ack_message(&mailbox.id, &leased.data.id, &leased.lease_token).await?;
         }
         Err(_) => {

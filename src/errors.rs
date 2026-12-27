@@ -29,7 +29,7 @@ pub enum EuroMailError {
     #[error("Authentication failed: {0}")]
     Authentication(String),
 
-    /// Request failed validation — e.g. missing required fields (HTTP 422).
+    /// Request failed validation, e.g. missing required fields (HTTP 422).
     #[error("Validation error [{code}]: {message}")]
     Validation { code: String, message: String },
 

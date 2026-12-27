@@ -6,7 +6,7 @@
 //! webhook's signing secret (see `crates/euromail-worker/src/processors/fire_webhook.rs`
 //! in the main API repo for the server-side implementation this mirrors).
 //!
-//! Always verify against the *raw* bytes of the request body — re-serializing
+//! Always verify against the *raw* bytes of the request body. Re-serializing
 //! a parsed JSON value can reorder keys or change whitespace and break the
 //! signature.
 
@@ -44,7 +44,7 @@ pub enum WebhookSignatureError {
 /// Verify a webhook payload's signature using the current system time as the
 /// replay-protection reference and [`DEFAULT_TOLERANCE_SECONDS`] as the window.
 ///
-/// `payload` must be the exact raw request body bytes EuroMail sent — not a
+/// `payload` must be the exact raw request body bytes EuroMail sent, not a
 /// re-serialized copy. `signature_header` is the full value of the
 /// `X-Euromail-Signature` header. `secret` is the webhook's signing secret,
 /// shown once when the webhook is created.
@@ -57,7 +57,7 @@ pub enum WebhookSignatureError {
 /// # fn handle_request(body: &[u8], signature_header: &str, secret: &str) {
 /// match verify_webhook_signature(body, signature_header, secret) {
 ///     Ok(()) => { /* process the event */ }
-///     Err(e) => { /* reject with 400 — not a genuine EuroMail delivery */
+///     Err(e) => { /* reject with 400: not a genuine EuroMail delivery */
 ///         eprintln!("rejected webhook: {e}");
 ///     }
 /// }

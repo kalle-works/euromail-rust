@@ -24,7 +24,7 @@ impl EuroMail {
     /// Send up to 500 emails in a single request.
     ///
     /// Returns both successful sends and per-email errors. Partial success is
-    /// possible — check both `data` and `errors` in the response.
+    /// possible, so check both `data` and `errors` in the response.
     pub async fn send_batch(
         &self,
         params: &SendBatchParams,
