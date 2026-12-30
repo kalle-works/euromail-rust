@@ -1502,11 +1502,24 @@ pub struct Subscription {
 }
 
 /// Parameters for creating a Stripe checkout session.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct CheckoutParams {
     pub plan: String,
     pub success_url: String,
     pub cancel_url: String,
+    /// `monthly` (the default) or `annual`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub billing_period: Option<String>,
+    /// Two-letter code of the country where the buyer lives or the business is
+    /// based. Required for the first purchase.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    /// Required, with `tax_number`, when `country` is outside the EU, Norway,
+    /// Iceland and Liechtenstein, where only businesses can buy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub company_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tax_number: Option<String>,
 }
 
 /// Response containing a Stripe checkout URL.
